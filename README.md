@@ -8,7 +8,7 @@ Supplyguard is a locally validated portfolio application for supplier compliance
 
 - [10-minute portfolio review](docs/PORTFOLIO.md) — architecture, security boundaries and test evidence.
 - [15-minute local demo](docs/DEMO-WALKTHROUGH.md) — synthetic supplier workflows and role-based verification.
-- [Public CI evidence](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions/runs/46191967658) — five successful jobs on the published baseline.
+- [Public CI evidence](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions/runs/46192632502) — five successful jobs on the published baseline.
 
 ## Capabilities
 
@@ -122,7 +122,7 @@ No authenticated screenshots or public demo credentials are included. The walkth
 
 ## Release status and limitations
 
-The public repository's [verified CI run at `410eff6`](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions/runs/46191967658) passed all five jobs. Check the [public Actions page](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions) for the status of the exact revision you review.
+The public repository's [verified CI run at `d13de72`](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions/runs/46192632502) passed all five jobs. Check the [public Actions page](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions) for the status of the exact revision you review.
 
 This project is **not production-approved**. Local Garage testing does not verify a deployed cloud S3 provider. External email delivery, authenticated manual NVDA speech acceptance, production-like load/SLOs, and release-owner production sign-off remain open. Do not treat CI success or portfolio walkthrough instructions as production certification.
 
