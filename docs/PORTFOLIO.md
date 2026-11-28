@@ -2,6 +2,10 @@
 
 **Classification:** enterprise-style backend/full-stack portfolio project with substantial verified local and CI functionality. **Not production-approved.** This guide packages existing evidence; creating it does not constitute a new application test or accessibility audit.
 
+## Public verification
+
+The [public portfolio CI run at `410eff6`](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions/runs/46191967658) passed all five jobs. See [public Actions](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions) for current results.
+
 ## Recruiter / engineering-manager 10-minute review
 
 | Time | What to examine | Engineering signal |
@@ -30,7 +34,7 @@ Avoid destructive Docker cleanup, using real supplier documents, enabling extern
 
 | Evidence | Observed outcome | What it does NOT prove |
 | --- | --- | --- |
-| Hosted Release checks on baseline `9fa94e7` ([run 46175229996](https://github.com/Mohammedkhalandar/supplyguard/actions/runs/46175229996)) | All five jobs succeeded; 76/83 backend tests passed, 7 optional S3/ClamAV skipped, 0 failed; frontend 15/15, production build, audit and OSV passed | Optional integration tests ran in hosted CI; production deployment |
+| Hosted Release checks on baseline `9fa94e7` (historical private-repository run 46175229996; not publicly accessible) | All five jobs succeeded; 76/83 backend tests passed, 7 optional S3/ClamAV skipped, 0 failed; frontend 15/15, production build, audit and OSV passed | Optional integration tests ran in hosted CI; production deployment |
 | Prior isolated local Garage/ClamAV verification | 83/83 backend tests previously passed with services configured; Flyway V1–V7 | Provider-hosted bucket/scanner configuration |
 | Local frontend regression | 15/15 tests, TypeScript check and Vite build passed (separate report) | Actual NVDA spoken output |
 | Local bounded synthetic load | Ten distinct QA identities validated; a short, limited read-only API load passed | Production SLO, capacity benchmark, deployed traffic or long-duration stability |
@@ -46,7 +50,7 @@ The following production release gates stay open:
 - **Cloud S3:** private-bucket infrastructure templates and local Garage/ClamAV QA exist, but no remote bucket/role integration test took place.
 - **Recovery and sign-off:** earlier restore exercise covered an older migration fixture, not current-schema production rollback. A release owner has not approved production launch.
 
-These are tracked by [Milestone 6 issue #2](https://github.com/Mohammedkhalandar/supplyguard/issues/2) and [external email issue #3](https://github.com/Mohammedkhalandar/supplyguard/issues/3). Keep them open unless their original acceptance conditions are satisfied.
+These are tracked in the original private repository as Milestone 6 issue #2 and external email issue #3. See [release verification](RELEASE.md) for the documented gates; do not close them without satisfying the original acceptance conditions.
 
 ## Suggested resume description (accurate and bounded)
 
