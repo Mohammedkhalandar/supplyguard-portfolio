@@ -8,7 +8,7 @@ Supplyguard is a locally validated portfolio application for supplier compliance
 
 - [10-minute portfolio review](docs/PORTFOLIO.md) — architecture, security boundaries and test evidence.
 - [15-minute local demo](docs/DEMO-WALKTHROUGH.md) — synthetic supplier workflows and role-based verification.
-- [Public CI evidence](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions/runs/46192632502) — five successful jobs on the published baseline.
+- [Public CI runs](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions) — review checks for the exact revision.
 
 ## Capabilities
 
@@ -116,13 +116,39 @@ npm audit --audit-level=high
 
 See [Testing](docs/TESTING.md) for scope and historical evidence, [Portfolio](docs/PORTFOLIO.md) for a concise engineering review, and the [15-minute demo walkthrough](docs/DEMO-WALKTHROUGH.md) for role prerequisites, expected outcomes, and recovery steps.
 
-## Screenshots and demo data
+## Application screenshots
 
-No authenticated screenshots or public demo credentials are included. The walkthrough uses synthetic records in a dedicated local environment; it is a procedure, not a claim that every flow was executed in this checkout.
+Captured with normal Keycloak Authorization Code + PKCE sign-in against an isolated local QA realm, disposable PostgreSQL database, local document storage, and synthetic portfolio records. Synthetic account identifiers are redacted. No invitation or external email was sent. These images demonstrate local workflows only; they do not certify production infrastructure.
+
+<p align="center">
+  <img src="docs/screenshots/command-center.png" alt="Authenticated SUPPLYGUARD operations Command Center in light theme with synthetic supplier metrics" width="48%">
+  <img src="docs/screenshots/command-center-dark.png" alt="The same authenticated operations Command Center in dark theme" width="48%">
+</p>
+<p align="center"><sub>Command Center, light and dark themes.</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/supplier-directory.png" alt="Supplier directory showing one synthetic active supplier with its contact address redacted" width="48%">
+  <img src="docs/screenshots/supplier-onboarding.png" alt="Supplier onboarding wizard at the review step with synthetic draft information" width="48%">
+</p>
+<p align="center"><sub>Supplier directory and the onboarding review step.</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/compliance-document-review.png" alt="Reviewer workspace showing a synthetic certificate approved after a clean malware scan, with its rendered PDF preview" width="48%">
+  <img src="docs/screenshots/approval-workflow.png" alt="Approved supplier approval journey and eligible procurement status with synthetic reviewer identifiers redacted" width="48%">
+</p>
+<p align="center"><sub>Clean document review and completed approval-to-eligibility workflow.</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/risk-assessment.png" alt="Explainable supplier risk assessment with synthetic data and illustrative policy weights" width="48%">
+  <img src="docs/screenshots/mobile-interface.png" alt="Responsive authenticated Command Center at a 390 pixel mobile viewport" width="48%">
+</p>
+<p align="center"><sub>Explainable risk factors and the mobile interface. The mobile layout was checked at 390px and 360px with no horizontal overflow.</sub></p>
+
+The supplier, requirement, certificate, approval, and assessment shown are synthetic. Theme and responsive screenshots were captured from the actual UI; internal QA actor identifiers are omitted or redacted.
 
 ## Release status and limitations
 
-The public repository's [verified CI run at `d13de72`](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions/runs/46192632502) passed all five jobs. Check the [public Actions page](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions) for the status of the exact revision you review.
+Each published change is checked by the public GitHub Actions workflow. Review the [Actions history](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions) for the exact revision you inspect.
 
 This project is **not production-approved**. Local Garage testing does not verify a deployed cloud S3 provider. External email delivery, authenticated manual NVDA speech acceptance, production-like load/SLOs, and release-owner production sign-off remain open. Do not treat CI success or portfolio walkthrough instructions as production certification.
 
