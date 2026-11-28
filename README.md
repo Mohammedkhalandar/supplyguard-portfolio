@@ -1,4 +1,6 @@
-# Supplyguard
+# SUPPLYGUARD
+
+[![CI](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions/workflows/ci.yml)
 
 Supplyguard is a locally validated portfolio application for supplier compliance and procurement review. It demonstrates tenant-scoped workflows and security boundaries; it is **not production-approved**.
 
@@ -13,6 +15,22 @@ Supplyguard is a locally validated portfolio application for supplier compliance
 - Optional consent-aware email outbox; external delivery is disabled by default and has not been verified.
 
 ## Architecture and stack
+
+```mermaid
+flowchart TD
+    U[Browser / React and TypeScript] -->|OIDC Authorization Code + PKCE| K[Keycloak]
+    U -->|Bearer token / REST| A[Spring Boot modular monolith]
+    A -->|Validate issuer and token| K
+    A --> M[Server-side tenant membership and authorization]
+    M --> W[Supplier, compliance, approval and risk workflows]
+    W --> P[(PostgreSQL / Flyway)]
+    W --> S[Private local or S3-compatible storage]
+    W --> C[ClamAV integration when configured]
+    W --> N[Audit and notification state]
+    N --> P
+```
+
+Logical architecture; external storage and scanning depend on environment configuration.
 
 | Layer | Technology |
 | --- | --- |
@@ -98,7 +116,7 @@ No authenticated screenshots or public demo credentials are included. The walkth
 
 ## Release status and limitations
 
-The private repository's latest inspected main CI run at `5912638` passed. Check the [Actions page](https://github.com/Mohammedkhalandar/supplyguard/actions) for the status of the exact revision you review.
+The public repository's [verified CI run at `410eff6`](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions/runs/46191967658) passed all five jobs. Check the [public Actions page](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions) for the status of the exact revision you review.
 
 This project is **not production-approved**. Local Garage testing does not verify a deployed cloud S3 provider. External email delivery, authenticated manual NVDA speech acceptance, production-like load/SLOs, and release-owner production sign-off remain open. Do not treat CI success or portfolio walkthrough instructions as production certification.
 
