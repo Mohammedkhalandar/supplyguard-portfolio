@@ -28,14 +28,16 @@ The frontend suite covers application navigation, supplier/document/approval/ope
 
 ## Hosted verification
 
-The latest inspected main Release checks completed successfully on commit `5912638`:
+The [public portfolio CI run at `1073e50`](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions/runs/46198583257) passed all five jobs. See [public Actions](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions) for newer revisions.
 
-- [GitHub Actions run 46181407846](https://github.com/Mohammedkhalandar/supplyguard/actions/runs/46181407846) passed all five jobs.
+Historical private-repository Release checks at commit `5912638` recorded the following:
+
+- Private-repository run 46181407846 (not publicly accessible) passed all five jobs.
 - Backend Maven verification reported 83 tests, 0 failures, 0 errors, and 7 optional skips.
 - Frontend tests/build, dependency security, and PowerShell sampler checks passed.
 - CI starts a run-scoped PostgreSQL/Keycloak Compose environment and validates migration history plus a disposable backup/restore rehearsal.
 
-Always check the linked run or Actions page for the exact revision being evaluated. CI success does not exercise locally configured S3/ClamAV services or authenticate a human browser session.
+Always check the public Actions page for the exact revision being evaluated. CI success does not exercise locally configured S3/ClamAV services or authenticate a human browser session.
 
 ## Previously verified isolated integration evidence
 
