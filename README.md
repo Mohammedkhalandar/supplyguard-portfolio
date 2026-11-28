@@ -4,6 +4,12 @@
 
 Supplyguard is a locally validated portfolio application for supplier compliance and procurement review. It demonstrates tenant-scoped workflows and security boundaries; it is **not production-approved**.
 
+## Engineering review
+
+- [10-minute portfolio review](docs/PORTFOLIO.md) — architecture, security boundaries and test evidence.
+- [15-minute local demo](docs/DEMO-WALKTHROUGH.md) — synthetic supplier workflows and role-based verification.
+- [Public CI evidence](https://github.com/Mohammedkhalandar/supplyguard-portfolio/actions/runs/46191967658) — five successful jobs on the published baseline.
+
 ## Capabilities
 
 - Supplier onboarding, directory search, profiles, and invitation lifecycle.
