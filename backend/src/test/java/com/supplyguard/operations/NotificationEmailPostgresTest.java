@@ -41,7 +41,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={
     "server.address=127.0.0.1","supplyguard.email.enabled=true","supplyguard.email.provider=mock",
     "supplyguard.email.suppression-key=qa-test-key-material-with-at-least-thirty-two-bytes",
-    "supplyguard.email.webhook-secret=test-fixture-only-not-a-credential",
+    "supplyguard.email.webhook-secret=whsec_VEVTVA==",
     "supplyguard.email.from=SUPPLYGUARD <qa@example.test>","supplyguard.email.app-url=https://qa.example.test",
     "supplyguard.email.worker-ms=600000","supplyguard.operations.worker-ms=600000","supplyguard.operations.monitor-ms=600000"})
 @EnabledIfEnvironmentVariable(named="SUPPLYGUARD_TEST_DB_URL",matches=".+")
@@ -335,7 +335,7 @@ class NotificationEmailPostgresTest {
     private HttpResponse<String> webhook(String eventId,String body) throws Exception {
         String timestamp=Long.toString(java.time.Instant.now().getEpochSecond());
         byte[] bytes=body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        byte[] secret=java.util.Base64.getDecoder().decode("dGVzdC13ZWJob29rLXNpZ25pbmcta2V5");
+        byte[] secret=java.util.Base64.getDecoder().decode("VEVTVA==");
         var mac=javax.crypto.Mac.getInstance("HmacSHA256"); mac.init(new javax.crypto.spec.SecretKeySpec(secret,"HmacSHA256"));
         mac.update((eventId+"."+timestamp+".").getBytes(java.nio.charset.StandardCharsets.UTF_8));
         String signature=java.util.Base64.getEncoder().encodeToString(mac.doFinal(bytes));
