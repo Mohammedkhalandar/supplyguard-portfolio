@@ -1,0 +1,413 @@
+openapi: 3.0.3
+info:
+  title: Supplyguard Compliance Documents
+  version: 1.0.0
+  description: Workspace-scoped evidence, private quarantine, and versioned compliance reviews.
+servers:
+  - url: /api/v1/documents
+security:
+  - bearerAuth: []
+paths:
+  /workspaces:
+    get:
+      operationId: listDocumentWorkspaces
+      summary: List the current identity’s workspace memberships.
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Workspace' } } }
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/suppliers:
+    parameters:
+      - { name: org, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+    get:
+      operationId: listDocumentSuppliers
+      summary: List suppliers visible to this workspace role.
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Supplier' } } }
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/reviewers:
+    parameters:
+      - { name: org, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+    get:
+      operationId: listDocumentReviewers
+      summary: List eligible reviewers. Workspace administrator only.
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Reviewer' } } }
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/requirements:
+    parameters:
+      - { name: org, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+    get:
+      operationId: listRequirements
+      summary: List compliance requirements visible to the workspace member.
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Requirement' } } }
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createRequirement
+      summary: Create a document definition and requirement. Workspace administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RequirementInput' }
+      responses:
+        '201':
+          description: Operation succeeded
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Requirement' } }
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/requirements/{requirement}:
+    parameters:
+      - { name: org, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+      - { name: requirement, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+    put:
+      operationId: updateRequirement
+      summary: Update a requirement using its latest version. Workspace administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RequirementInput' }
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Requirement' } }
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/suppliers/{supplier}/coverage:
+    parameters:
+      - { name: org, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+      - { name: supplier, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+    get:
+      operationId: getSupplierCoverage
+      summary: Evaluate current evidence against active requirements for an authorized supplier.
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json: { schema: { type: array, items: { $ref: '#/components/schemas/RequirementCoverage' } } }
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/suppliers/{supplier}/requirements/{requirement}/uploads:
+    parameters:
+      - { name: org, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+      - { name: supplier, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+      - { name: requirement, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+    post:
+      operationId: initiateDocumentUpload
+      summary: Create an upload session for a new or revised version. Linked supplier contact only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UploadInput' }
+      responses:
+        '201':
+          description: Operation succeeded
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Upload' } }
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/uploads/{session}:
+    parameters:
+      - { name: org, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+      - { name: session, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+    put:
+      operationId: uploadDocumentBytes
+      summary: Write bounded private bytes after signature and SHA-256 checks. Session owner only.
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {"type":"string","format":"binary"}
+      responses:
+        '204':
+          description: Operation completed
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: cancelDocumentUpload
+      summary: Cancel an open session and remove its staged bytes. Session owner only.
+      responses:
+        '204':
+          description: Operation completed
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/uploads/{session}/finalize:
+    parameters:
+      - { name: org, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+      - { name: session, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+    post:
+      operationId: finalizeDocumentUpload
+      summary: Finalize and validate a session idempotently. A 202 response means quarantine is still active.
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Detail' } }
+        '202':
+          description: Awaiting validation
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Detail' } }
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/inventory:
+    parameters:
+      - { name: org, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+    get:
+      operationId: listDocumentInventory
+      summary: List authorized current evidence, including assigned review and expiration queues.
+      parameters:
+        - { name: supplier, in: query, schema: {"type":"string","format":"uuid"} }
+        - { name: state, in: query, schema: { $ref: '#/components/schemas/State' } }
+        - { name: expiresIn, in: query, schema: {"type":"integer","minimum":1,"maximum":365} }
+        - { name: expired, in: query, schema: {"type":"boolean","default":false} }
+        - { name: search, in: query, schema: {"type":"string","maxLength":160,"default":""} }
+        - { name: page, in: query, schema: {"type":"integer","minimum":0,"default":0} }
+        - { name: size, in: query, schema: {"type":"integer","minimum":1,"maximum":100,"default":20} }
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Page' } }
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/inventory/{document}:
+    parameters:
+      - { name: org, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+      - { name: document, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+    get:
+      operationId: getComplianceDocument
+      summary: Retrieve current metadata, historical versions and decisions. Includes resumable session only for its owner.
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Detail' } }
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/inventory/{document}/history:
+    parameters:
+      - { name: org, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+      - { name: document, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+    get:
+      operationId: getComplianceHistory
+      summary: Return the chronological transition and review audit timeline.
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json: { schema: { type: array, items: { $ref: '#/components/schemas/History' } } }
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/inventory/{document}/versions/{version}/content:
+    parameters:
+      - { name: org, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+      - { name: document, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+      - { name: version, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+    get:
+      operationId: getPrivateDocumentContent
+      summary: Download authorized, validated content with no-store and attachment headers.
+      responses:
+        '200':
+          description: Operation succeeded
+          headers:
+            Content-Disposition: { schema: { type: string } }
+            Cache-Control: { schema: { type: string } }
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/inventory/{document}/versions/{version}/decisions:
+    parameters:
+      - { name: org, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+      - { name: document, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+      - { name: version, in: path, required: true, schema: {"type":"string","format":"uuid"} }
+    post:
+      operationId: recordDocumentDecision
+      summary: Record an assigned reviewer decision. Administrators can also revoke a current approval.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DecisionInput' }
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Detail' } }
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  responses:
+    Problem:
+      description: Request validation, authorization, conflict, expiry, or storage failure
+      content:
+        application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } }
+  schemas:
+    State: {"type":"string","enum":["DRAFT","UPLOADED","VALIDATING","PENDING_REVIEW","APPROVED","REJECTED","CHANGES_REQUESTED","REVOKED","UPLOAD_EXPIRED"]}
+    Coverage: {"type":"string","enum":["MISSING","PENDING","VALID","EXPIRED","REJECTED","CHANGES_REQUESTED","REVOKED"]}
+    Scan: {"type":"string","enum":["WAITING","CLEAN","DEVELOPMENT_ONLY","FAILED","BLOCKED"]}
+    Workspace:
+      type: object
+      required: ["id","name","role"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        name: {"type":"string"}
+        role: {"type":"string","enum":["ADMIN","REVIEWER","PROCUREMENT","SUPPLIER"]}
+    Supplier:
+      type: object
+      required: ["id","name"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        name: {"type":"string"}
+    Reviewer:
+      type: object
+      required: ["id","identity"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        identity: {"type":"string"}
+    RequirementInput:
+      type: object
+      required: ["code","name","description","mandatory","enabled","reviewerId"]
+      properties:
+        code: {"type":"string","pattern":"^[A-Z][A-Z0-9_]{1,39}$"}
+        name: {"type":"string","minLength":1,"maxLength":120}
+        description: {"type":"string","maxLength":1000}
+        country: {"type":"string","nullable":true,"pattern":"^[A-Z]{2}$"}
+        mandatory: {"type":"boolean"}
+        enabled: {"type":"boolean"}
+        validityDays: {"type":"integer","nullable":true,"minimum":1,"maximum":3650}
+        reviewerId: {"type":"string","format":"uuid"}
+        version: {"type":"integer","minimum":0}
+    Requirement:
+      type: object
+      required: ["id","code","name","description","country","mandatory","enabled","validityDays","reviewerId","version"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        code: {"type":"string","pattern":"^[A-Z][A-Z0-9_]{1,39}$"}
+        name: {"type":"string","minLength":1,"maxLength":120}
+        description: {"type":"string","maxLength":1000}
+        country: {"type":"string","nullable":true,"pattern":"^[A-Z]{2}$"}
+        mandatory: {"type":"boolean"}
+        enabled: {"type":"boolean"}
+        validityDays: {"type":"integer","nullable":true,"minimum":1,"maximum":3650}
+        reviewerId: {"type":"string","format":"uuid"}
+        version: {"type":"integer","minimum":0}
+    RequirementCoverage:
+      type: object
+      required: ["requirementId","requirementName","mandatory","documentId","coverage"]
+      properties:
+        requirementId: {"type":"string","format":"uuid"}
+        requirementName: {"type":"string"}
+        mandatory: {"type":"boolean"}
+        documentId: {"type":"string","format":"uuid","nullable":true}
+        coverage: { $ref: '#/components/schemas/Coverage' }
+    UploadInput:
+      type: object
+      required: ["filename","sizeBytes","sha256"]
+      properties:
+        filename: {"type":"string","minLength":1,"maxLength":180}
+        sizeBytes: {"type":"integer","minimum":1,"maximum":10485760}
+        sha256: {"type":"string","pattern":"^[a-f0-9]{64}$"}
+    Upload:
+      type: object
+      required: ["sessionId","documentId","versionId","number","expiresAt"]
+      properties:
+        sessionId: {"type":"string","format":"uuid"}
+        documentId: {"type":"string","format":"uuid"}
+        versionId: {"type":"string","format":"uuid"}
+        number: {"type":"integer","minimum":1}
+        expiresAt: {"type":"string","format":"date-time"}
+    Version:
+      type: object
+      required: ["id","number","state","scanStatus","filename","contentType","sizeBytes","createdAt","expiresAt","canPreview","canReview"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        number: {"type":"integer","minimum":1}
+        state: { $ref: '#/components/schemas/State' }
+        scanStatus: { $ref: '#/components/schemas/Scan' }
+        filename: {"type":"string"}
+        contentType: {"type":"string","nullable":true}
+        sizeBytes: {"type":"integer"}
+        createdAt: {"type":"string","format":"date-time"}
+        expiresAt: {"type":"string","format":"date-time","nullable":true}
+        canPreview: {"type":"boolean"}
+        canReview: {"type":"boolean"}
+    Evidence:
+      type: object
+      required: ["id","supplierId","supplierName","requirementId","requirementName","current","coverage"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        supplierId: {"type":"string","format":"uuid"}
+        supplierName: {"type":"string"}
+        requirementId: {"type":"string","format":"uuid"}
+        requirementName: {"type":"string"}
+        current: { $ref: '#/components/schemas/Version' }
+        coverage: { $ref: '#/components/schemas/Coverage' }
+    Page:
+      type: object
+      required: ["items","page","size","total"]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Evidence' } }
+        page: {"type":"integer"}
+        size: {"type":"integer"}
+        total: {"type":"integer","format":"int64"}
+    History:
+      type: object
+      required: ["versionId","versionNumber","actorId","action","previousState","newState","reason","timestamp"]
+      properties:
+        versionId: {"type":"string","format":"uuid"}
+        versionNumber: {"type":"integer"}
+        actorId: {"type":"string","format":"uuid","nullable":true}
+        action: {"type":"string"}
+        previousState: {"type":"string","nullable":true}
+        newState: {"type":"string","nullable":true}
+        reason: {"type":"string","nullable":true}
+        timestamp: {"type":"string","format":"date-time"}
+    Detail:
+      type: object
+      required: ["document","versions","history","resumeUpload"]
+      properties:
+        document: { $ref: '#/components/schemas/Evidence' }
+        versions: { type: array, items: { $ref: '#/components/schemas/Version' } }
+        history: { type: array, items: { $ref: '#/components/schemas/History' } }
+        resumeUpload: { nullable: true, allOf: [{ $ref: '#/components/schemas/Upload' }] }
+    DecisionInput:
+      type: object
+      required: ["decision","reason"]
+      properties:
+        decision: {"type":"string","enum":["APPROVED","REJECTED","CHANGES_REQUESTED","REVOKED"]}
+        reason: {"type":"string","minLength":1,"maxLength":2000}
+        validUntil: {"type":"string","format":"date","nullable":true}
+    Problem:
+      type: object
+      required: ["status","detail","code"]
+      properties:
+        title: {"type":"string"}
+        status: {"type":"integer"}
+        detail: {"type":"string"}
+        code: {"type":"string"}
+        fields: { type: object, additionalProperties: { type: string } }

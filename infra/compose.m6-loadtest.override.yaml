@@ -1,0 +1,20 @@
+# Apply after compose.s3-staging.yaml and compose.clamav.yaml with:
+#   docker compose --project-name supplyguard-m6-loadtest \
+#     -f infra/compose.s3-staging.yaml -f infra/compose.clamav.yaml \
+#     -f infra/compose.m6-loadtest.override.yaml config
+#
+# The project name scopes all named volumes. These overrides keep every port
+# loopback-only and avoid the existing S3/ClamAV staging ports.
+services:
+  garage:
+    environment:
+      GARAGE_DEFAULT_BUCKET: supplyguard-m6-loadtest
+    ports: !override
+      - "127.0.0.1:13910:3900"
+  postgres:
+    ports: !override
+      - "127.0.0.1:55448:5432"
+  clamav:
+    container_name: !reset null
+    ports: !override
+      - "127.0.0.1:13311:3310"

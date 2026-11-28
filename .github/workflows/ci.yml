@@ -1,0 +1,226 @@
+name: Release checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Check npm dependencies for high and critical advisories
+        run: npm audit --audit-level=high
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Keep cleanup scoped to this hosted run, even if runner reuse is introduced later.
+      COMPOSE_PROJECT_NAME: supplyguard-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      POSTGRES_PASSWORD: ci-db-${{ github.run_id }}-${{ github.run_attempt }}
+      KEYCLOAK_ADMIN_PASSWORD: ci-keycloak-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - run: docker compose config --quiet
+      - run: docker compose up -d --wait postgres
+      - name: Start isolated Keycloak realm for OIDC smoke checks
+        shell: bash
+        run: |
+          docker compose up -d keycloak
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://localhost:8081/realms/supplyguard/.well-known/openid-configuration > /dev/null; then
+              echo "Keycloak OIDC discovery is ready"
+              break
+            fi
+            if [ "$attempt" -eq 60 ]; then
+              docker compose logs keycloak
+              echo "Keycloak OIDC discovery did not become ready" >&2
+              exit 1
+            fi
+            sleep 2
+          done
+      - name: Run backend and PostgreSQL integration tests
+        env:
+          SUPPLYGUARD_TEST_DB_URL: jdbc:postgresql://localhost:5432/supplyguard
+          SUPPLYGUARD_OPERATIONS_WORKER_MS: "600000"
+          SUPPLYGUARD_OPERATIONS_MONITOR_MS: "600000"
+        run: mvn --batch-mode -f backend/pom.xml verify
+      - name: Smoke-test API and database migration
+        shell: bash
+        run: |
+          java -jar backend/target/supplyguard-api-0.1.0-SNAPSHOT.jar > /tmp/supplyguard.log 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true; cat /tmp/supplyguard.log' EXIT
+          curl --fail --silent --retry 25 --retry-connrefused --retry-delay 2 http://localhost:8080/actuator/health | jq -e '.status == "UP"'
+          test "$(curl --silent --output /dev/null --write-out "%{http_code}" http://localhost:8080/api/session)" = 401
+          test "$(curl --silent --output /dev/null --write-out "%{http_code}" -H 'Authorization: Bearer invalid' http://localhost:8080/api/session)" = 401
+          docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U supplyguard -d supplyguard -Atc "SELECT string_agg(version, ',' ORDER BY installed_rank) FROM flyway_schema_history WHERE success" | grep -qx '1,2,3,4,5,6,7'
+      - name: Rehearse isolated current-schema backup and restore
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$(mktemp -p "${RUNNER_TEMP}" supplyguard-recovery-XXXXXXXX.dump)"
+          trap 'rm -f "$archive"' EXIT
+          fixture="ci-recovery-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U supplyguard -d supplyguard -c "INSERT INTO organizations (name) VALUES ('$fixture')"
+          docker compose exec -T postgres pg_dump -U supplyguard -d supplyguard --format=custom --no-owner --no-acl > "$archive"
+          test -s "$archive"
+          docker compose exec -T postgres createdb -U supplyguard supplyguard_recovery_ci
+          docker compose exec -T postgres pg_restore -U supplyguard -d supplyguard_recovery_ci --no-owner --no-acl --exit-on-error --single-transaction < "$archive"
+          for db in supplyguard supplyguard_recovery_ci; do
+            migrations="$(docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U supplyguard -d "$db" -Atc "SELECT string_agg(version, ',' ORDER BY installed_rank) FROM flyway_schema_history WHERE success")"
+            test "$migrations" = '1,2,3,4,5,6,7'
+            fixture_count="$(docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U supplyguard -d "$db" -Atc "SELECT count(*) FROM organizations WHERE name = '$fixture'")"
+            test "$fixture_count" = '1'
+          done
+          source_history="$(docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U supplyguard -d supplyguard -Atc "SELECT string_agg(version || ':' || coalesce(checksum::text,'none'), ',' ORDER BY installed_rank) FROM flyway_schema_history WHERE success")"
+          restored_history="$(docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U supplyguard -d supplyguard_recovery_ci -Atc "SELECT string_agg(version || ':' || coalesce(checksum::text,'none'), ',' ORDER BY installed_rank) FROM flyway_schema_history WHERE success")"
+          test "$source_history" = "$restored_history"
+          echo "Isolated V1-V7 database dump/restore and synthetic fixture checks passed"
+      - if: always()
+        run: docker compose down -v
+  dependency-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Scan Java and Node dependencies with OSV-Scanner
+        uses: google/osv-scanner-action/osv-scanner-action@0e457b42d0120153c352875e9b758b1e5c58c7e5 # v2.7.1
+        with:
+          scan-args: |
+            --recursive
+            ./
+
+  powershell-syntax:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Parse PowerShell resource samplers
+        shell: pwsh
+        run: |
+          $scripts = @(
+            'scripts/Measure-M6LoadResources.ps1',
+            'scripts/Measure-M6LoadResources-Streaming.ps1',
+            'scripts/Test-M6SamplerCsv.ps1',
+            'scripts/M6DockerStatsParser.ps1'
+          )
+          foreach ($script in $scripts) {
+            $tokens = $null
+            $parseErrors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script).Path, [ref]$tokens, [ref]$parseErrors)
+            if ($parseErrors.Count -gt 0) {
+              $parseErrors | ForEach-Object { Write-Error $_.ToString() }
+              throw "PowerShell syntax invalid: $script"
+            }
+            Write-Host "PowerShell syntax valid: $script"
+          }
+      - name: Validate complete and incomplete sampler CSV fixtures
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'm6-sampler-fixture.csv'
+          $base = [DateTimeOffset]::Parse('2026-11-28T00:00:00Z')
+          $rows = foreach ($i in 1..4) {
+            foreach ($service in @('postgres','garage','clamav')) {
+              [pscustomobject]@{
+                timestamp_utc=$base.AddSeconds($i - 1).ToString('o')
+                snapshot=$i
+                service=$service
+              }
+            }
+          }
+          $rows | Export-Csv -LiteralPath $out -NoTypeInformation
+          & ./scripts/Test-M6SamplerCsv.ps1 -CsvPath $out -MinimumSnapshots 4
+          # The validator must reject a 2-second cadence, not silently pass a valid CSV.
+          $slow = foreach ($row in $rows) {
+            $sample = [pscustomobject]@{
+              timestamp_utc=$base.AddSeconds(([int]$row.snapshot - 1) * 2).ToString('o')
+              snapshot=$row.snapshot
+              service=$row.service
+            }
+            $sample
+          }
+          $slow | Export-Csv -LiteralPath $out -NoTypeInformation
+          $failed = $false
+          try {
+            & ./scripts/Test-M6SamplerCsv.ps1 -CsvPath $out -MinimumSnapshots 4
+          } catch { $failed = $true }
+          if (-not $failed) { throw 'Validator accepted invalid 2-second cadence' }
+          # Duplicate services must also be rejected.
+          $rows[0].service = 'garage'
+          $rows | Export-Csv -LiteralPath $out -NoTypeInformation
+          $failed = $false
+          try {
+            & ./scripts/Test-M6SamplerCsv.ps1 -CsvPath $out -MinimumSnapshots 4
+          } catch { $failed = $true }
+          if (-not $failed) { throw 'Validator accepted duplicate service rows' }
+
+  powershell-windows:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Parse PowerShell samplers on Windows
+        shell: pwsh
+        run: |
+          foreach ($path in @(
+            'scripts/Measure-M6LoadResources.ps1',
+            'scripts/Measure-M6LoadResources-Streaming.ps1',
+            'scripts/Test-M6SamplerCsv.ps1',
+            'scripts/M6DockerStatsParser.ps1'
+          )) {
+            $tokens = $null
+            $errors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path).Path, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -gt 0) { throw "Invalid PowerShell syntax: $path -- $errors" }
+          }
+          . ./scripts/M6DockerStatsParser.ps1
+          $esc = [string][char]27
+          $json = '{"Name":"supplyguard-m6-loadtest-postgres-1","CPUPerc":"1.00%","MemUsage":"90MiB / 7GiB"}'
+          $parsed = ConvertFrom-M6DockerStatsRecord -Line ("{0}[H{1}{0}[K" -f $esc,$json)
+          if ($parsed.Name -ne 'supplyguard-m6-loadtest-postgres-1' -or $parsed.CPUPerc -ne '1.00%') { throw 'ANSI-wrapped Docker stats JSON was not parsed' }
+          if ($null -ne (ConvertFrom-M6DockerStatsRecord -Line ($esc + '[K'))) { throw 'Empty Docker terminal-control line was treated as a sample' }
+          if (-not [string]::IsNullOrWhiteSpace((Remove-M6DockerTerminalControls -Line ($esc + '[K')))) { throw 'Docker terminal-control line was not normalized to empty' }
+      - name: Validate sampler CSV on native Windows PowerShell
+        shell: pwsh
+        run: |
+          $csv = Join-Path $env:RUNNER_TEMP 'm6-fixture.csv'
+          $base = [DateTimeOffset]::Parse('2026-11-28T00:00:00Z')
+          $rows = foreach ($i in 1..4) {
+            foreach ($service in @('postgres','garage','clamav')) {
+              [pscustomobject]@{timestamp_utc=$base.AddSeconds($i - 1).ToString('o');snapshot=$i;service=$service}
+            }
+          }
+          $rows | Export-Csv -LiteralPath $csv -NoTypeInformation
+          & ./scripts/Test-M6SamplerCsv.ps1 -CsvPath $csv -MinimumSnapshots 4
+          $rows[0].timestamp_utc = $base.AddSeconds(10).ToString('o')
+          $rows | Export-Csv -LiteralPath $csv -NoTypeInformation
+          $rejected = $false
+          try { & ./scripts/Test-M6SamplerCsv.ps1 -CsvPath $csv -MinimumSnapshots 4 } catch { $rejected = $true }
+          if (-not $rejected) { throw 'Validator accepted inconsistent per-snapshot timestamps' }

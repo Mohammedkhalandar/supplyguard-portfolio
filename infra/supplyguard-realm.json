@@ -1,0 +1,44 @@
+{
+  "realm": "supplyguard",
+  "enabled": true,
+  "registrationAllowed": false,
+  "clients": [
+    {
+      "clientId": "supplyguard-local",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5173/",
+        "http://localhost:5173/suppliers",
+        "http://localhost:5173/suppliers/*",
+        "http://localhost:5173/documents",
+        "http://localhost:5173/documents/*",
+        "http://localhost:5173/approvals",
+        "http://localhost:5173/approvals/*",
+        "http://localhost:5173/operations",
+        "http://localhost:5173/operations/*",
+        "http://localhost:5173/invite",
+        "http://localhost:5173/silent-check-sso.html"
+      ],
+      "webOrigins": [
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "http://localhost:5173/"
+      },
+      "protocolMappers": [
+        {
+          "name": "Supplyguard API audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "supplyguard-api",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

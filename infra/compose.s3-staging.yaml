@@ -1,0 +1,44 @@
+services:
+  garage:
+    image: dxflrs/garage@sha256:9c96caa2612d3411acc5b0e6701fb238dbfba33e533a6d7d3d811a4b12d0d020
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    restart: unless-stopped
+    environment:
+      GARAGE_CONFIG_FILE: /etc/garage.toml
+      GARAGE_DEFAULT_ACCESS_KEY: ${SUPPLYGUARD_S3_ACCESS_KEY:?run scripts/Start-S3Verification.ps1 first}
+      GARAGE_DEFAULT_SECRET_KEY: ${SUPPLYGUARD_S3_SECRET_KEY:?run scripts/Start-S3Verification.ps1 first}
+      GARAGE_DEFAULT_BUCKET: supplyguard-verification
+    ports:
+      - "127.0.0.1:13900:3900"
+    volumes:
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+      - ${SUPPLYGUARD_GARAGE_CONFIG:?run scripts/Start-S3Verification.ps1 first}:/etc/garage.toml:ro
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: supplyguard_m6_s3
+      POSTGRES_USER: supplyguard
+      POSTGRES_PASSWORD: ${SUPPLYGUARD_S3_DB_PASSWORD:?run scripts/Start-S3Verification.ps1 first}
+    ports:
+      - "127.0.0.1:55437:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U supplyguard -d supplyguard_m6_s3"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  garage-meta:
+  garage-data:
+  postgres-data:

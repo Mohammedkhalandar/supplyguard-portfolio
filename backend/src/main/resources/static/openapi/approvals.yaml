@@ -1,0 +1,450 @@
+openapi: 3.0.3
+info:
+  title: Supplyguard Approvals and Procurement Eligibility
+  version: 1.0.0
+servers:
+  - url: /api/v1/approvals
+security:
+  - bearerAuth: []
+paths:
+  /workspaces:
+    get:
+      operationId: listApprovalWorkspaces
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json:
+              schema: {"type":"array","items":{"$ref":"#/components/schemas/Workspace"}}
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/suppliers:
+    parameters:
+      - {"name":"org","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    get:
+      operationId: listApprovalSuppliers
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json:
+              schema: {"type":"array","items":{"$ref":"#/components/schemas/Supplier"}}
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/reviewers:
+    parameters:
+      - {"name":"org","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    get:
+      operationId: listApprovalReviewers
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json:
+              schema: {"type":"array","items":{"$ref":"#/components/schemas/Reviewer"}}
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/policies:
+    parameters:
+      - {"name":"org","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    get:
+      operationId: listApprovalPolicies
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json:
+              schema: {"type":"array","items":{"$ref":"#/components/schemas/Policy"}}
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: publishApprovalPolicy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"$ref":"#/components/schemas/PolicyInput"}
+      responses:
+        '201':
+          description: Operation succeeded
+          content:
+            application/json:
+              schema: {"$ref":"#/components/schemas/Policy"}
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/queue:
+    parameters:
+      - {"name":"org","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    get:
+      operationId: listPendingApprovals
+      parameters:
+        - {"name":"page","in":"query","schema":{"type":"integer","minimum":0,"default":0}}
+        - {"name":"size","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":20}}
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json:
+              schema: {"type":"array","items":{"$ref":"#/components/schemas/Request"}}
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/suppliers/{supplier}/requests:
+    parameters:
+      - {"name":"org","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      - {"name":"supplier","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    post:
+      operationId: submitApprovalRequest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"$ref":"#/components/schemas/AssessmentInput"}
+      responses:
+        '201':
+          description: Operation succeeded
+          content:
+            application/json:
+              schema: {"$ref":"#/components/schemas/Request"}
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/suppliers/{supplier}/history:
+    parameters:
+      - {"name":"org","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      - {"name":"supplier","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    get:
+      operationId: readApprovalJourney
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json:
+              schema: {"$ref":"#/components/schemas/Journey"}
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/requests/{request}/steps/{step}/assignment:
+    parameters:
+      - {"name":"org","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      - {"name":"request","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      - {"name":"step","in":"path","required":true,"schema":{"type":"integer","enum":[1,2]}}
+    put:
+      operationId: assignApprovalReviewer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"$ref":"#/components/schemas/Assignment"}
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json:
+              schema: {"$ref":"#/components/schemas/Request"}
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/requests/{request}/steps/{step}/decision:
+    parameters:
+      - {"name":"org","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      - {"name":"request","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      - {"name":"step","in":"path","required":true,"schema":{"type":"integer","enum":[1,2]}}
+    post:
+      operationId: recordApprovalDecision
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"$ref":"#/components/schemas/DecisionInput"}
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json:
+              schema: {"$ref":"#/components/schemas/Request"}
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/suppliers/{supplier}/suspend:
+    parameters:
+      - {"name":"org","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      - {"name":"supplier","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    post:
+      operationId: suspendSupplier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"$ref":"#/components/schemas/SuspendInput"}
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json:
+              schema: {"$ref":"#/components/schemas/Suspension"}
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/suppliers/{supplier}/reinstate:
+    parameters:
+      - {"name":"org","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      - {"name":"supplier","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    post:
+      operationId: reinstateSupplier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"$ref":"#/components/schemas/ReinstateInput"}
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json:
+              schema: {"$ref":"#/components/schemas/Suspension"}
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/suppliers/{supplier}/eligibility:
+    parameters:
+      - {"name":"org","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      - {"name":"supplier","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    get:
+      operationId: evaluateProcurementEligibility
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json:
+              schema: {"$ref":"#/components/schemas/Eligibility"}
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/suppliers/{supplier}/risk:
+    parameters:
+      - {"name":"org","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      - {"name":"supplier","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    get:
+      operationId: explainSupplierRisk
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json:
+              schema: {"$ref":"#/components/schemas/Risk"}
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+  /{org}/suppliers/{supplier}/risk/assessments:
+    parameters:
+      - {"name":"org","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      - {"name":"supplier","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    post:
+      operationId: recordRiskAssessment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"$ref":"#/components/schemas/AssessmentInput"}
+      responses:
+        '200':
+          description: Operation succeeded
+          content:
+            application/json:
+              schema: {"$ref":"#/components/schemas/Assessment"}
+        '401': { description: Missing or invalid bearer token }
+        default: { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  responses:
+    Problem:
+      description: Invalid request, denied access, missing tenant resource, or revision conflict
+      content:
+        application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } }
+  schemas:
+    Decision: {"type":"string","enum":["APPROVED","REJECTED","CHANGES_REQUESTED"]}
+    Weights:
+      type: object
+      required: ["MISSING_EVIDENCE","RECENT_EXPIRY","REPEATED_REJECTION","INACTIVE_ONBOARDING","OPEN_ISSUES"]
+      properties:
+        MISSING_EVIDENCE: {"type":"integer","minimum":0,"maximum":100}
+        RECENT_EXPIRY: {"type":"integer","minimum":0,"maximum":100}
+        REPEATED_REJECTION: {"type":"integer","minimum":0,"maximum":100}
+        INACTIVE_ONBOARDING: {"type":"integer","minimum":0,"maximum":100}
+        OPEN_ISSUES: {"type":"integer","minimum":0,"maximum":100}
+    Workspace:
+      type: object
+      required: ["id","name","role"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        name: {"type":"string"}
+        role: {"type":"string","enum":["ADMIN","PROCUREMENT","REVIEWER","SUPPLIER"]}
+    Supplier:
+      type: object
+      required: ["id","name","onboardingStatus"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        name: {"type":"string"}
+        onboardingStatus: {"type":"string","enum":["ACTIVE","INACTIVE"]}
+    Reviewer:
+      type: object
+      required: ["id","subject"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        subject: {"type":"string"}
+    Policy:
+      type: object
+      required: ["name","steps","separationOfDuties","weights","version","publishedAt"]
+      properties:
+        name: {"type":"string","minLength":1,"maxLength":120}
+        steps: {"type":"integer","enum":[1,2]}
+        separationOfDuties: {"type":"boolean"}
+        weights: {"$ref":"#/components/schemas/Weights"}
+        version: {"type":"integer"}
+        publishedAt: {"type":"string","format":"date-time"}
+    PolicyInput:
+      type: object
+      required: ["name","steps","separationOfDuties","weights","expectedVersion"]
+      properties:
+        name: {"type":"string","minLength":1,"maxLength":120}
+        steps: {"type":"integer","enum":[1,2]}
+        separationOfDuties: {"type":"boolean"}
+        weights: {"$ref":"#/components/schemas/Weights"}
+        expectedVersion: {"type":"integer","minimum":0}
+    Assignment:
+      type: object
+      required: ["reviewerId","revision"]
+      properties:
+        reviewerId: {"type":"string","format":"uuid"}
+        revision: {"type":"integer","minimum":0}
+    DecisionInput:
+      type: object
+      required: ["decision","reason","revision"]
+      properties:
+        decision: {"$ref":"#/components/schemas/Decision"}
+        reason: {"type":"string","minLength":1,"maxLength":2000}
+        revision: {"type":"integer","minimum":0}
+    SuspendInput:
+      type: object
+      required: ["idempotencyKey", "reason"]
+      properties:
+        idempotencyKey: {"type":"string","format":"uuid"}
+        reason: {"type":"string","minLength":1,"maxLength":2000}
+    ReinstateInput:
+      type: object
+      required: ["suspensionId", "reason"]
+      properties:
+        suspensionId: {"type":"string","format":"uuid"}
+        reason: {"type":"string","minLength":1,"maxLength":2000}
+    AssessmentInput:
+      type: object
+      required: ["idempotencyKey"]
+      properties:
+        idempotencyKey: {"type":"string","format":"uuid"}
+    Step:
+      type: object
+      required: ["number","reviewerId","decision","reason","decidedBy","decidedAt"]
+      properties:
+        number: {"type":"integer"}
+        reviewerId: {"type":"string","format":"uuid","nullable":true}
+        decision: {"type":"string","nullable":true}
+        reason: {"type":"string","nullable":true}
+        decidedBy: {"type":"string","format":"uuid","nullable":true}
+        decidedAt: {"type":"string","format":"date-time","nullable":true}
+    Request:
+      type: object
+      required: ["id","supplierId","supplierName","policyVersion","revision","status","submittedBy","submittedAt","resolvedAt","steps","canDecide"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        supplierId: {"type":"string","format":"uuid"}
+        supplierName: {"type":"string"}
+        policyVersion: {"type":"integer"}
+        revision: {"type":"integer"}
+        status: {"type":"string","enum":["PENDING","APPROVED","REJECTED","CHANGES_REQUESTED","SUPERSEDED"]}
+        submittedBy: {"type":"string","format":"uuid"}
+        submittedAt: {"type":"string","format":"date-time"}
+        resolvedAt: {"type":"string","format":"date-time","nullable":true}
+        steps: {"type":"array","items":{"$ref":"#/components/schemas/Step"}}
+        canDecide: {"type":"boolean"}
+    Suspension:
+      type: object
+      required: ["id","suspendedAt","reason","reinstatedAt","reinstatementReason"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        suspendedAt: {"type":"string","format":"date-time"}
+        reason: {"type":"string"}
+        reinstatedAt: {"type":"string","format":"date-time","nullable":true}
+        reinstatementReason: {"type":"string","nullable":true}
+    Audit:
+      type: object
+      required: ["id","requestId","actorId","action","detail","timestamp"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        requestId: {"type":"string","format":"uuid","nullable":true}
+        actorId: {"type":"string","format":"uuid"}
+        action: {"type":"string"}
+        detail: {"type":"string","nullable":true}
+        timestamp: {"type":"string","format":"date-time"}
+    Journey:
+      type: object
+      required: ["currentPolicyVersion","requests","suspensions","audit"]
+      properties:
+        currentPolicyVersion: {"type":"integer","nullable":true}
+        requests: {"type":"array","items":{"$ref":"#/components/schemas/Request"}}
+        suspensions: {"type":"array","items":{"$ref":"#/components/schemas/Suspension"}}
+        audit: {"type":"array","items":{"$ref":"#/components/schemas/Audit"}}
+    EligibilityReason:
+      type: object
+      required: ["code","requirementId","requirementName","explanation","remediation"]
+      properties:
+        code: {"type":"string"}
+        requirementId: {"type":"string","format":"uuid","nullable":true}
+        requirementName: {"type":"string","nullable":true}
+        explanation: {"type":"string"}
+        remediation: {"type":"string"}
+    Evidence:
+      type: object
+      required: ["requirementId","name","documentId","state","expiresAt"]
+      properties:
+        requirementId: {"type":"string","format":"uuid"}
+        name: {"type":"string"}
+        documentId: {"type":"string","format":"uuid","nullable":true}
+        state: {"type":"string"}
+        expiresAt: {"type":"string","format":"date-time","nullable":true}
+    Eligibility:
+      type: object
+      required: ["organizationId","supplierId","evaluatedAt","policyVersion","status","eligible","reasons","evidence"]
+      properties:
+        organizationId: {"type":"string","format":"uuid"}
+        supplierId: {"type":"string","format":"uuid"}
+        evaluatedAt: {"type":"string","format":"date-time"}
+        policyVersion: {"type":"integer","nullable":true}
+        status: {"type":"string","enum":["ELIGIBLE","INELIGIBLE","PENDING_REVIEW","SUSPENDED"]}
+        eligible: {"type":"boolean"}
+        reasons: {"type":"array","items":{"$ref":"#/components/schemas/EligibilityReason"}}
+        evidence: {"type":"array","items":{"$ref":"#/components/schemas/Evidence"}}
+    Factor:
+      type: object
+      required: ["code","count","weight","points","explanation"]
+      properties:
+        code: {"type":"string"}
+        count: {"type":"integer"}
+        weight: {"type":"integer"}
+        points: {"type":"integer","format":"int64"}
+        explanation: {"type":"string"}
+    Assessment:
+      type: object
+      required: ["id","policyVersion","assessedAt","score","factors"]
+      properties:
+        id: {"type":"string","format":"uuid","nullable":true}
+        policyVersion: {"type":"integer"}
+        assessedAt: {"type":"string","format":"date-time"}
+        score: {"type":"integer","minimum":0,"maximum":100}
+        factors: {"type":"array","items":{"$ref":"#/components/schemas/Factor"}}
+    Risk:
+      type: object
+      required: ["current","history"]
+      properties:
+        current: {"nullable":true,"allOf":[{"$ref":"#/components/schemas/Assessment"}]}
+        history: {"type":"array","items":{"$ref":"#/components/schemas/Assessment"}}
+    Problem:
+      type: object
+      required: ["status","code","detail"]
+      properties:
+        status: {"type":"integer"}
+        code: {"type":"string"}
+        detail: {"type":"string"}
+        fields: {"type":"object","additionalProperties":{"type":"string"}}

@@ -1,0 +1,40 @@
+services:
+  clamav:
+    image: clamav/clamav@sha256:b7357e2c1c59480628839df301b0d27923561389b36cf341911e1dd9e02cdd05
+    environment:
+      CLAMAV_NO_FRESHCLAMD: "true"
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+      - clamav-temporary:/var/lib/clamav/tmp
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 180s
+  postgres:
+    environment:
+      POSTGRES_DB: supplyguard_staging
+      POSTGRES_USER: supplyguard
+      POSTGRES_PASSWORD: ${SUPPLYGUARD_STAGING_DB_PASSWORD:?Set a staging-only database password}
+    ports: !override
+      - "127.0.0.1:${SUPPLYGUARD_STAGING_DB_PORT:-55433}:5432"
+  keycloak:
+    environment:
+      KC_DB: dev-file
+      KC_HOSTNAME: http://localhost:${SUPPLYGUARD_STAGING_KEYCLOAK_PORT:-18081}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${SUPPLYGUARD_STAGING_KEYCLOAK_PASSWORD:?Set a staging-only Keycloak password}
+    ports: !override
+      - "127.0.0.1:${SUPPLYGUARD_STAGING_KEYCLOAK_PORT:-18081}:8080"
+    volumes: !override
+      - staging-keycloak-data:/opt/keycloak/data
+      - type: bind
+        source: ${SUPPLYGUARD_STAGING_REALM_FILE:?Set the generated staging realm path}
+        target: /opt/keycloak/data/import/supplyguard-realm.json
+        read_only: true
+        bind:
+          create_host_path: false
+volumes:
+  staging-keycloak-data:
+  clamav-signatures:
+  clamav-temporary:

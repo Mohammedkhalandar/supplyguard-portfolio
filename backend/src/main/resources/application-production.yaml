@@ -1,0 +1,30 @@
+spring:
+  datasource:
+    url: ${SUPPLYGUARD_DB_URL}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${SUPPLYGUARD_ISSUER}
+          audiences: supplyguard-api
+supplyguard:
+  frontend-origin: ${SUPPLYGUARD_FRONTEND_ORIGIN}
+  email:
+    enabled: ${SUPPLYGUARD_EMAIL_ENABLED:false}
+    provider: ${SUPPLYGUARD_EMAIL_PROVIDER:resend}
+    api-key: ${SUPPLYGUARD_EMAIL_API_KEY:}
+    from: ${SUPPLYGUARD_EMAIL_FROM:}
+    app-url: ${SUPPLYGUARD_EMAIL_APP_URL}
+    webhook-secret: ${SUPPLYGUARD_EMAIL_WEBHOOK_SECRET:}
+    suppression-key: ${SUPPLYGUARD_EMAIL_SUPPRESSION_KEY:}
+    retention-days: ${SUPPLYGUARD_EMAIL_RETENTION_DAYS:365}
+  documents:
+    storage: s3
+    s3-endpoint: ${SUPPLYGUARD_DOCUMENT_S3_ENDPOINT:}
+    s3-bucket: ${SUPPLYGUARD_DOCUMENT_S3_BUCKET}
+    s3-region: ${SUPPLYGUARD_DOCUMENT_S3_REGION}
+    scanner: clamd
+    clamd-host: ${SUPPLYGUARD_CLAMD_HOST}
+    clamd-port: ${SUPPLYGUARD_CLAMD_PORT:3310}

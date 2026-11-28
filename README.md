@@ -1,0 +1,105 @@
+# Supplyguard
+
+Supplyguard is a locally validated portfolio application for supplier compliance and procurement review. It demonstrates tenant-scoped workflows and security boundaries; it is **not production-approved**.
+
+## Capabilities
+
+- Supplier onboarding, directory search, profiles, and invitation lifecycle.
+- Tenant-scoped compliance requirements and private, versioned evidence.
+- File integrity checks, ClamAV scanning integration, reviewer decisions, and expiry tracking.
+- Sequential supplier approvals, reviewer assignment, suspension/reinstatement, and audit history.
+- Explainable advisory risk and deterministic procurement eligibility.
+- Operations metrics and persisted in-app notifications.
+- Optional consent-aware email outbox; external delivery is disabled by default and has not been verified.
+
+## Architecture and stack
+
+| Layer | Technology |
+| --- | --- |
+| Web client | React, TypeScript, Vite, semantic HTML and responsive design tokens |
+| API | Java 21, Spring Boot modular monolith, OIDC resource-server security |
+| Identity | Keycloak with Authorization Code + PKCE |
+| Persistence | PostgreSQL and forward-only Flyway migrations |
+| Documents | Private local or S3-compatible adapter, checksum verification, ClamAV integration |
+| Verification | Maven integration tests, Vitest, TypeScript/build checks, GitHub Actions and dependency scans |
+
+The browser authenticates with Keycloak and calls the Spring API with an OIDC access token. The API derives organization membership from server-side data before accessing supplier or document resources. PostgreSQL stores workflow metadata and audit state; private object storage and the scanner gate document availability.
+
+## Local development
+
+Requirements: Node.js 24+, npm, Java 21, Maven 3.9+, Docker Engine, and Docker Compose v2.
+
+1. Create `.env` from `.env.example` only if it does not already exist; preserve any existing local `.env`.
+2. Set unique local-only `POSTGRES_PASSWORD` and `KEYCLOAK_ADMIN_PASSWORD` values. Compose refuses to start with either value blank. Do not reuse another environment's credentials; `.env` is ignored by Git.
+3. Start the local dependencies and verify configuration:
+
+```sh
+docker compose config --quiet
+docker compose up -d --wait
+```
+
+4. Export the same database environment for the separately launched API process, then run Spring Boot. Compose's `.env` is not automatically exported to Maven.
+
+PowerShell (create the file only when absent):
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+Get-Content .env | Where-Object { $_ -match '^\s*([^#][^=]*)=(.*)$' } | ForEach-Object {
+  [Environment]::SetEnvironmentVariable($Matches[1].Trim(), $Matches[2].Trim(), 'Process')
+}
+$env:SUPPLYGUARD_DB_URL = 'jdbc:postgresql://localhost:5432/supplyguard'
+mvn -f backend/pom.xml spring-boot:run
+```
+
+POSIX shell (create the file only when absent):
+
+```sh
+test -e .env || cp .env.example .env
+set -a
+. ./.env
+set +a
+export SUPPLYGUARD_DB_URL=jdbc:postgresql://localhost:5432/supplyguard
+mvn -f backend/pom.xml spring-boot:run
+```
+
+In another terminal:
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open [http://localhost:5173](http://localhost:5173). The default realm has no demo users. Use [local setup](docs/SETUP.md) to create authorized synthetic identities and memberships. Do not use real supplier records. The default scanner is disabled; only demonstrate a CLEAN scan when an isolated real scanner is configured and healthy. Development-only validation is not malware scanning.
+
+## Tests
+
+From the repository root:
+
+```sh
+mvn -f backend/pom.xml verify
+docker compose config --quiet
+```
+
+From `frontend`:
+
+```sh
+npm ci
+npm test
+npm run build
+npm audit --audit-level=high
+```
+
+See [Testing](docs/TESTING.md) for scope and historical evidence, [Portfolio](docs/PORTFOLIO.md) for a concise engineering review, and the [15-minute demo walkthrough](docs/DEMO-WALKTHROUGH.md) for role prerequisites, expected outcomes, and recovery steps.
+
+## Screenshots and demo data
+
+No authenticated screenshots or public demo credentials are included. The walkthrough uses synthetic records in a dedicated local environment; it is a procedure, not a claim that every flow was executed in this checkout.
+
+## Release status and limitations
+
+The private repository's latest inspected main CI run at `5912638` passed. Check the [Actions page](https://github.com/Mohammedkhalandar/supplyguard/actions) for the status of the exact revision you review.
+
+This project is **not production-approved**. Local Garage testing does not verify a deployed cloud S3 provider. External email delivery, authenticated manual NVDA speech acceptance, production-like load/SLOs, and release-owner production sign-off remain open. Do not treat CI success or portfolio walkthrough instructions as production certification.
+
+See [Architecture](docs/ARCHITECTURE.md), [Design](docs/DESIGN.md), [Feature status](docs/FEATURES.md), [Release verification](docs/RELEASE.md), and the [Milestone plan](docs/PLAN.md).
